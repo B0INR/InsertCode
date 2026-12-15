@@ -1,0 +1,39 @@
+name: Verificar InsertCode
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  comprobar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Probar las API con bases temporales
+        run: python3 -m unittest discover -s backend -v
+      - name: Instalar plataforma Android
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37"'
+      - name: Pruebas y compilación sin credenciales privadas
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-configuration-cache :negocio:check :app:testDebugUnitTest :app:assembleDebug
+      - name: Conservar informes
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: informes
+          path: |
+            negocio/build/reports/
+            app/build/reports/tests/
+          if-no-files-found: ignore
+      - name: Adjuntar APK de prueba
+        uses: actions/upload-artifact@v4
+        with:
+          name: InsertCode-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
